@@ -101,8 +101,9 @@ namespace GHelper
 
             settingsForm = new SettingsForm();
             modeControl = new ModeControl();
-            gpuControl = new GPUModeControl(settingsForm);
-            allyControl = new AllyControl(settingsForm);
+            // Reuse the instances owned by SettingsForm instead of creating twins.
+            gpuControl = settingsForm.gpuControl;
+            allyControl = settingsForm.allyControl;
             clamshellControl = new ClamshellModeControl();
             toast = new ToastForm();
 
@@ -533,6 +534,8 @@ namespace GHelper
 
         static void OnExit(object sender, EventArgs e)
         {
+            AppConfig.FlushOnExit();
+
             if (trayIcon is not null)
             {
                 trayIcon.Visible = false;

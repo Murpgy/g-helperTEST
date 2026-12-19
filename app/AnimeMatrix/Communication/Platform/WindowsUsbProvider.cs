@@ -50,6 +50,9 @@ namespace GHelper.AnimeMatrix.Communication.Platform
             config.SetOption(OpenOption.Priority, 10);
 
             HidStream = HidDevice.Open(config);
+            // Without timeouts a lost device blocks the caller forever.
+            HidStream.ReadTimeout = 500;
+            HidStream.WriteTimeout = 500;
         }
 
         public override void Set(byte[] data)
@@ -124,13 +127,12 @@ namespace GHelper.AnimeMatrix.Communication.Platform
             }
             catch (IOException e)
             {
-                if (e.InnerException is Win32Exception w32e)
-                {
-                    if (w32e.NativeErrorCode != 0)
-                    {
-                        throw;
-                    }
-                }
+                int code = (e.InnerException as Win32Exception)?.NativeErrorCode ?? 0;
+                Logger.WriteLine($"Matrix USB I/O failed ({code}): {e.Message}");
+
+                // Keep the original contract: real device errors propagate,
+                // the harmless code-0 disconnects stay swallowed.
+                if (code != 0) throw;
             }
         }
     }

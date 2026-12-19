@@ -190,52 +190,56 @@ namespace GHelper.AnimeMatrix
 
             Task.Run(() =>
             {
-                try
+                // Serialize with the frame timer, which writes the same device.
+                lock (_deviceLock)
                 {
-                    deviceMatrix.SetProvider();
-                }
-                catch (Exception ex)
-                {
-                    Logger.WriteLine(ex.Message);
-                    return;
-                }
+                    try
+                    {
+                        deviceMatrix.SetProvider();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.WriteLine(ex.Message);
+                        return;
+                    }
 
-                if (wakeUp) deviceMatrix.WakeUp();
-
-                if (gated)
-                {
-                    deviceMatrix.ClearFrames();
-                    deviceMatrix.SetDisplayState(false);
-                    deviceMatrix.SetDisplayState(false); // some devices are dumb
-                    Logger.WriteLine("Matrix Off");
-
-                    // editor open: keep rendering previews
-                    if (deviceMatrix.OnPresent == null) return;
-                }
-                else
-                {
                     if (wakeUp) deviceMatrix.WakeUp();
-                    deviceMatrix.SetDisplayState(true);
-                    deviceMatrix.SetBrightness((BrightnessMode)brightness);
-                }
 
-                switch (running)
-                {
-                    case MatrixMode.Picture:
-                        SetMatrixPicture(AppConfig.GetString("matrix_picture"));
-                        break;
-                    case MatrixMode.Clock:
-                        SetMatrixClock();
-                        break;
-                    case MatrixMode.Audio:
-                        SetAudio();
-                        break;
-                    case MatrixMode.Text:
-                        SetMatrixText();
-                        break;
-                    default:
-                        SetBuiltIn((int)running);
-                        break;
+                    if (gated)
+                    {
+                        deviceMatrix.ClearFrames();
+                        deviceMatrix.SetDisplayState(false);
+                        deviceMatrix.SetDisplayState(false); // some devices are dumb
+                        Logger.WriteLine("Matrix Off");
+
+                        // editor open: keep rendering previews
+                        if (deviceMatrix.OnPresent == null) return;
+                    }
+                    else
+                    {
+                        if (wakeUp) deviceMatrix.WakeUp();
+                        deviceMatrix.SetDisplayState(true);
+                        deviceMatrix.SetBrightness((BrightnessMode)brightness);
+                    }
+
+                    switch (running)
+                    {
+                        case MatrixMode.Picture:
+                            SetMatrixPicture(AppConfig.GetString("matrix_picture"));
+                            break;
+                        case MatrixMode.Clock:
+                            SetMatrixClock();
+                            break;
+                        case MatrixMode.Audio:
+                            SetAudio();
+                            break;
+                        case MatrixMode.Text:
+                            SetMatrixText();
+                            break;
+                        default:
+                            SetBuiltIn((int)running);
+                            break;
+                    }
                 }
             });
 
@@ -268,6 +272,8 @@ namespace GHelper.AnimeMatrix
             matrixTimer.Stop();
         }
 
+        private readonly object _deviceLock = new();
+
         private void MatrixTimer_Elapsed(object? sender, ElapsedEventArgs e)
         {
 
@@ -276,15 +282,18 @@ namespace GHelper.AnimeMatrix
             // exception here kills the app
             try
             {
-                switch (Mode)
+                lock (_deviceLock)
                 {
-                    case MatrixMode.Picture:
-                    case MatrixMode.Text:
-                        deviceMatrix.PresentNextFrame();
-                        break;
-                    case MatrixMode.Clock:
-                        deviceMatrix.PresentClock();
-                        break;
+                    switch (Mode)
+                    {
+                        case MatrixMode.Picture:
+                        case MatrixMode.Text:
+                            deviceMatrix.PresentNextFrame();
+                            break;
+                        case MatrixMode.Clock:
+                            deviceMatrix.PresentClock();
+                            break;
+                    }
                 }
             }
             catch (Exception ex)

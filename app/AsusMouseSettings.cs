@@ -315,6 +315,24 @@ namespace GHelper
             }
         }
 
+        private static Image? _dpiDeleteBadge;
+        private static float _dpiDeleteBadgeScale = -1;
+
+        private static Image GetDpiDeleteBadge()
+        {
+            // Composed once per UI scale instead of on every paint (was a
+            // per-pixel tint + resize and the old bitmap was never disposed).
+            if (_dpiDeleteBadge is null || _dpiDeleteBadgeScale != ControlHelper.Scale)
+            {
+                _dpiDeleteBadge?.Dispose();
+                _dpiDeleteBadge = ControlHelper.ResizeImage(
+                    ControlHelper.TintImage(Properties.Resources.cross_23, Color.FromArgb(170, 170, 170)),
+                    ControlHelper.Scale);
+                _dpiDeleteBadgeScale = ControlHelper.Scale;
+            }
+            return _dpiDeleteBadge;
+        }
+
         private void DpiButton_Paint(object? sender, PaintEventArgs e)
         {
             if (sender is not RButton btn) return;
@@ -329,9 +347,7 @@ namespace GHelper
             if (!btn.ClientRectangle.Contains(clientPoint)) return;
 
             // Draw X in top right (gray-white color)
-            Image img = ControlHelper.ResizeImage(
-                ControlHelper.TintImage(Properties.Resources.cross_23, Color.FromArgb(170, 170, 170)),
-                ControlHelper.Scale);
+            Image img = GetDpiDeleteBadge();
             e.Graphics.DrawImage(img, new Point(btn.Width - img.Width - 5, 5));
         }
 

@@ -206,7 +206,7 @@ namespace GHelper.Helpers
             }
         }
 
-        public static string RunCMD(string name, string args, string? directory = null, int timeoutMs = 0)
+        public static string RunCMD(string name, string args, string? directory = null, int timeoutMs = 60000)
         {
             using var cmd = new Process();
             cmd.StartInfo.UseShellExecute = false;

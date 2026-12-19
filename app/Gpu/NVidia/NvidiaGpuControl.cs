@@ -21,7 +21,7 @@ public class NvidiaGpuControl : IGpuControl
     public static int MinClockLimit = AppConfig.Get("min_gpu_clock", 400);
     public const int MaxClockLimit = 3000;
 
-    private static PhysicalGPU? _internalGpu;
+    private PhysicalGPU? _internalGpu;
 
     public NvidiaGpuControl()
     {
@@ -105,17 +105,25 @@ public class NvidiaGpuControl : IGpuControl
         {
             _readTask = Task.Run(() =>
             {
-                var temp = ReadCurrentTemperature();
-                if (temp is not null)
+                try
                 {
-                    _lastTemp = temp;
-                    _lastTempTime = Environment.TickCount;
+                    var temp = ReadCurrentTemperature();
+                    if (temp is not null)
+                    {
+                        _lastTemp = temp;
+                        _lastTempTime = Environment.TickCount;
+                    }
+                    return temp;
                 }
-                return temp;
+                catch (Exception ex)
+                {
+                    if (verboseLog) Logger.WriteLine($"GPU temp read failed: {ex.Message}");
+                    return (int?)null;
+                }
             });
         }
 
-        _readTask?.Wait(500);
+        try { _readTask?.Wait(500); } catch { }
 
         return _lastTemp;
     }

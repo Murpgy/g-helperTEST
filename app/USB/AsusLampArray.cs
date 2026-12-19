@@ -69,7 +69,17 @@ public static class AsusLampArray
         }
 
         probed = true;
-        Aura.ApplyAura();
+
+        // Re-apply on the UI thread: Aura's state machine is shared with the
+        // UI and this probe runs on a worker.
+        if (Program.settingsForm is { IsHandleCreated: true, IsDisposed: false })
+        {
+            try { Program.settingsForm.BeginInvoke((Action)Aura.ApplyAura); } catch { }
+        }
+        else
+        {
+            Aura.ApplyAura();
+        }
     }
 
     static bool Reopen()

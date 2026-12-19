@@ -1691,7 +1691,28 @@ namespace GHelper
             gpuControl.KillGPUApps();
         }
 
+        private int _refreshing;
+
         public async void RefreshSensors(bool force = false)
+        {
+            // System.Timers.Timer ticks and tray hover can overlap; a second
+            // run would read the same static sensor fields concurrently.
+            if (Interlocked.Exchange(ref _refreshing, 1) == 1) return;
+            try
+            {
+                await RefreshSensorsCore(force);
+            }
+            catch (Exception ex)
+            {
+                Logger.WriteLine("Sensors: " + ex.Message);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _refreshing, 0);
+            }
+        }
+
+        private async Task RefreshSensorsCore(bool force = false)
         {
             int throttle = (!Visible && sensorsAlways) ? 6000 : 2000;
             if (!force && Math.Abs(DateTimeOffset.Now.ToUnixTimeMilliseconds() - lastRefresh) < throttle) return;

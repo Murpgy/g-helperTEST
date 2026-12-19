@@ -135,7 +135,7 @@ public static class ControlHelper
                     if (chk is RCheckBox)
                         chk.FlatAppearance.BorderColor = RForm.borderSecond;
                 }
-                SetWindowTheme(chk.Handle, _darkMode ? "DarkMode_Explorer" : "Explorer", null);
+                ApplyCheckBoxTheme(chk);
             }
 
             var chart = control as Chart;
@@ -163,6 +163,25 @@ public static class ControlHelper
             }
 
         }
+    }
+
+    private static void ApplyCheckBoxTheme(CheckBox chk)
+    {
+        if (chk.IsHandleCreated)
+        {
+            SetWindowTheme(chk.Handle, _darkMode ? "DarkMode_Explorer" : "Explorer", null);
+            return;
+        }
+
+        // Do not force handle creation here - that would build every child
+        // window before layout. Apply the theme once the handle exists.
+        void OnHandleCreated(object? sender, EventArgs e)
+        {
+            chk.HandleCreated -= OnHandleCreated;
+            SetWindowTheme(chk.Handle, _darkMode ? "DarkMode_Explorer" : "Explorer", null);
+        }
+
+        chk.HandleCreated += OnHandleCreated;
     }
 
     public static Lazy<float> GetDpiScale(Control control)

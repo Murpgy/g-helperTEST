@@ -103,8 +103,16 @@ namespace GHelper.Mode
         {
             IntPtr pActiveSchemeGuid;
             var hr = PowerGetActiveScheme(IntPtr.Zero, out pActiveSchemeGuid);
-            Guid activeSchemeGuid = (Guid)Marshal.PtrToStructure(pActiveSchemeGuid, typeof(Guid));
-            return activeSchemeGuid;
+            try
+            {
+                if (hr != 0 || pActiveSchemeGuid == IntPtr.Zero) return Guid.Empty;
+                return (Guid)Marshal.PtrToStructure(pActiveSchemeGuid, typeof(Guid));
+            }
+            finally
+            {
+                // PowerGetActiveScheme returns a LocalAlloc buffer.
+                if (pActiveSchemeGuid != IntPtr.Zero) Marshal.FreeHGlobal(pActiveSchemeGuid);
+            }
         }
 
         public static int GetCPUBoost()

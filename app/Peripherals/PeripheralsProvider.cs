@@ -369,10 +369,13 @@ namespace GHelper.Peripherals
 
         private static void UpdateSettingsView()
         {
-            Program.settingsForm.Invoke(delegate
+            var form = Program.settingsForm;
+            if (form is null || form.IsDisposed || !form.IsHandleCreated) return;
+            try
             {
-                Program.settingsForm.VisualizePeripherals();
-            });
+                form.BeginInvoke(delegate { if (!form.IsDisposed) form.VisualizePeripherals(); });
+            }
+            catch (InvalidOperationException) { }
         }
 
         private static List<HidDevice> asusHidDevices = new();
@@ -697,6 +700,8 @@ namespace GHelper.Peripherals
 
         private static void Device_Changed(object? sender, HidSharp.DeviceListChangedEventArgs e)
         {
+            // Restart the debounce so a burst of changes results in one scan.
+            timer.Stop();
             timer.Start();
         }
 

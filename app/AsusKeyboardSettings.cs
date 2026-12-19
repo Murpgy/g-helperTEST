@@ -793,7 +793,12 @@ namespace GHelper
         private void ApplyKeyUnderline(Button key, ushort usage)
         {
             var style = keyboard.GetKeyBinding(usage) != 0 ? FontStyle.Underline : FontStyle.Regular;
-            if (key.Font.Style != style) key.Font = new Font(key.Font, style);
+            if (key.Font.Style != style)
+            {
+                var old = key.Font;
+                key.Font = new Font(old, style);
+                old.Dispose();
+            }
         }
 
         private void ButtonResetBindings_Click(object? sender, EventArgs e)

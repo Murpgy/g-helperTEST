@@ -207,7 +207,8 @@ public class AsusACPI
 
     private bool? _allAMD = null;
     private bool? _overdrive = null;
-    private readonly ConcurrentDictionary<uint, bool> _supportCache = new();
+    private readonly ConcurrentDictionary<uint, (bool supported, long time)> _supportCache = new();
+    private const long SupportCacheMs = 10_000;
 
     public static uint GPUEco => AppConfig.IsVivoZenPro() ? GPUEcoVivo : GPUEcoROG;
     public static uint GPUMux => AppConfig.IsVivoZenPro() ? GPUMuxVivo : GPUMuxROG;
@@ -777,11 +778,15 @@ public class AsusACPI
 
     public bool IsSupported(uint DeviceID)
     {
-        if (!_supportCache.TryGetValue(DeviceID, out bool supported))
-        {
-            supported = DeviceGet(DeviceID) >= 0;
-            _supportCache[DeviceID] = supported;
-        }
+        // Positive results are cached forever; negatives expire, because a
+        // transient failure (e.g. during a GPU switch) used to disable the
+        // feature until the app restarted.
+        if (_supportCache.TryGetValue(DeviceID, out var entry) &&
+            (entry.supported || Environment.TickCount64 - entry.time < SupportCacheMs))
+            return entry.supported;
+
+        bool supported = DeviceGet(DeviceID) >= 0;
+        _supportCache[DeviceID] = (supported, Environment.TickCount64);
         return supported;
     }
 

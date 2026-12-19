@@ -85,6 +85,11 @@ public static class AppConfig
     private static void Timer_Elapsed(object? sender, System.Timers.ElapsedEventArgs e)
     {
         timer.Stop();
+        WriteToDisk();
+    }
+
+    private static void WriteToDisk()
+    {
         string jsonString;
         lock (configLock) jsonString = JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true });
         try
@@ -93,6 +98,12 @@ public static class AppConfig
             SyncFallbackConfig();
         }
         catch (Exception ex) { Logger.WriteLine("Config write failed: " + ex.Message); }
+    }
+
+    // Persist pending changes on shutdown, but never hang exit on a bad disk.
+    public static void FlushOnExit()
+    {
+        try { Task.Run(WriteToDisk).Wait(TimeSpan.FromSeconds(2)); } catch { }
     }
 
     private static void WriteAtomic(string path, string content)
@@ -198,8 +209,11 @@ public static class AppConfig
     public static int Get(string name, int empty = -1)
     {
         lock (configLock)
-            return config.TryGetValue(name, out var val) && int.TryParse(val?.ToString(), out int result)
-            ? result : empty;
+        {
+            if (!config.TryGetValue(name, out var val) || val is null) return empty;
+            if (val is int i) return i;
+            return int.TryParse(val.ToString(), out int result) ? result : empty;
+        }
     }
 
     public static bool Is(string name)

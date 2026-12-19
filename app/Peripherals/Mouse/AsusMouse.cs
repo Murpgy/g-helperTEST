@@ -409,6 +409,7 @@ namespace GHelper.Peripherals.Mouse
             AngleAdjustmentDegrees = BitConverter.ToInt16(blob, offset);
             offset += 2;
 
+            Debounce = (DebounceTime)blob[offset++];
 
             Acceleration = BitConverter.ToInt32(blob, offset);
             offset += 4;
@@ -648,9 +649,15 @@ namespace GHelper.Peripherals.Mouse
                     }
 
                     // ↓ only change from original: added matchLength >= 4 guard
+                    var matchDeadline = DateTime.UtcNow.AddSeconds(2);
                     while (response[0] != packet[0] || response[1] != packet[1] || response[2] != packet[2]
                            || (matchLength >= 4 && response[3] != packet[3]))
                     {
+                        if (DateTime.UtcNow > matchDeadline)
+                        {
+                            Logger.WriteLine(GetDisplayName() + ": No matching response after 2s, giving up");
+                            return null;
+                        }
                         if (IsPacketLoggerEnabled())
                             Logger.WriteLine(GetDisplayName() + ": Read wrong packet left in buffer: " + ByteArrayToString(response) + ". Retrying...");
                         //Read again

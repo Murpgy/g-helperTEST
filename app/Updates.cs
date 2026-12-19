@@ -22,6 +22,23 @@ namespace GHelper
 
         private readonly UpdatesController controller = new();
 
+        private bool _layoutSuspended;
+
+        private void SuspendUpdatesLayout()
+        {
+            if (_layoutSuspended) return;
+            _layoutSuspended = true;
+            SuspendLayout();
+        }
+
+        private void ResumeUpdatesLayout()
+        {
+            if (!_layoutSuspended) return;
+            _layoutSuspended = false;
+            ResumeLayout(false);
+            PerformLayout();
+        }
+
         private void LoadUpdates(bool force = false)
         {
 
@@ -49,7 +66,7 @@ namespace GHelper
             labelLegendRed.Text = SYMBOL_NEW + " " + Properties.Strings.LegendRed;
             labelLegendGreen.Text = SYMBOL_UPDATED + " " + Properties.Strings.LegendGreen;
 
-            SuspendLayout();
+            SuspendUpdatesLayout();
 
             tableBios.Visible = false;
             tableDrivers.Visible = false;
@@ -72,6 +89,14 @@ namespace GHelper
 
             LoadTable(biosUrl, 1, tableBios, token);
             LoadTable(driversUrl, 0, tableDrivers, token);
+
+            // Never leave the form layout-suspended if both loads fail or are
+            // cancelled before rendering anything.
+            Task.Delay(15000).ContinueWith(_ =>
+            {
+                if (IsDisposed) return;
+                try { BeginInvoke((Action)ResumeUpdatesLayout); } catch { }
+            });
 
             _ = Task.Run(() =>
             {
@@ -105,12 +130,19 @@ namespace GHelper
 
         private void RenderTable(List<UpdatesController.DriverUpdate> updates, TableLayoutPanel table)
         {
-            foreach (var update in updates)
-                AddDriverRow(update, table);
+            table.SuspendLayout();
+            try
+            {
+                foreach (var update in updates)
+                    AddDriverRow(update, table);
+            }
+            finally
+            {
+                table.ResumeLayout(false);
+            }
 
             table.Visible = true;
-            ResumeLayout(false);
-            PerformLayout();
+            ResumeUpdatesLayout();
         }
 
         private void ApplyStatus(List<UpdatesController.DriverUpdate> updates, TableLayoutPanel table)
