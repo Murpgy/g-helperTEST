@@ -39,6 +39,15 @@ namespace GHelper.UI
 
         public bool darkTheme = false;
         private bool themeInitialized = false;
+
+        public RForm()
+        {
+            // Reduce flicker / partial paints of the form's own surface.
+            // Child controls keep their own buffering.
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            DoubleBuffered = true;
+        }
+
         protected override CreateParams CreateParams
         {
             get

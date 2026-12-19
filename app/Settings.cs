@@ -63,6 +63,16 @@ namespace GHelper
         {
 
             InitializeComponent();
+
+            // Sensor labels are updated every second. With AutoSize on, each
+            // text change makes the label re-measure and re-layout its parents;
+            // fixed size + right anchor keeps the periodic refresh layout-free.
+            labelCPUFan.AutoSize = false;
+            labelGPUFan.AutoSize = false;
+            labelMidFan.AutoSize = false;
+            labelBattery.AutoSize = false;
+            labelCharge.AutoSize = false;
+
             InitTheme(true);
 
             gpuControl = new GPUModeControl(this);
@@ -1431,6 +1441,22 @@ namespace GHelper
 
         public void VisualiseScreen(bool screenEnabled, bool screenAuto, int frequency, int maxFrequency, int overdrive, bool overdriveSetting, int miniled1, int miniled2, bool hdr, bool acm, int fhd, int hdrControl)
         {
+            // Coalesce the many property changes below into one layout pass.
+            SuspendLayout();
+            tableScreen.SuspendLayout();
+            try
+            {
+                VisualiseScreenCore(screenEnabled, screenAuto, frequency, maxFrequency, overdrive, overdriveSetting, miniled1, miniled2, hdr, acm, fhd, hdrControl);
+            }
+            finally
+            {
+                tableScreen.ResumeLayout(false);
+                ResumeLayout(false);
+            }
+        }
+
+        private void VisualiseScreenCore(bool screenEnabled, bool screenAuto, int frequency, int maxFrequency, int overdrive, bool overdriveSetting, int miniled1, int miniled2, bool hdr, bool acm, int fhd, int hdrControl)
+        {
             bool advancedColor = hdr || acm;
 
             ButtonEnabled(button60Hz, screenEnabled);
@@ -1784,40 +1810,51 @@ namespace GHelper
 
         protected void VisualiseMode(int mode)
         {
-            buttonSilent.Activated = false;
-            buttonBalanced.Activated = false;
-            buttonTurbo.Activated = false;
-            buttonFans.Activated = false;
-
-            switch (mode)
+            // Coalesce the button state changes into one layout pass.
+            SuspendLayout();
+            tablePerf.SuspendLayout();
+            try
             {
-                case AsusACPI.PerformanceSilent:
-                    buttonSilent.Activated = true;
-                    break;
-                case AsusACPI.PerformanceTurbo:
-                    buttonTurbo.Activated = true;
-                    break;
-                case AsusACPI.PerformanceBalanced:
-                    buttonBalanced.Activated = true;
-                    break;
-                default:
-                    buttonFans.Activated = true;
-                    buttonFans.BorderColor = Modes.GetBase(mode) switch
-                    {
-                        AsusACPI.PerformanceSilent => colorEco,
-                        AsusACPI.PerformanceTurbo => colorTurbo,
-                        AsusACPI.PerformanceFullSpeed => Color.Orange,
-                        _ => colorStandard,
-                    };
-                    break;
-            }
+                buttonSilent.Activated = false;
+                buttonBalanced.Activated = false;
+                buttonTurbo.Activated = false;
+                buttonFans.Activated = false;
 
-            foreach (var item in contextMenuStrip.Items)
-            {
-                if (item is ToolStripMenuItem menuItem && menuItem.Tag is not null)
+                switch (mode)
                 {
-                    menuItem.Checked = ((int)menuItem.Tag == mode);
+                    case AsusACPI.PerformanceSilent:
+                        buttonSilent.Activated = true;
+                        break;
+                    case AsusACPI.PerformanceTurbo:
+                        buttonTurbo.Activated = true;
+                        break;
+                    case AsusACPI.PerformanceBalanced:
+                        buttonBalanced.Activated = true;
+                        break;
+                    default:
+                        buttonFans.Activated = true;
+                        buttonFans.BorderColor = Modes.GetBase(mode) switch
+                        {
+                            AsusACPI.PerformanceSilent => colorEco,
+                            AsusACPI.PerformanceTurbo => colorTurbo,
+                            AsusACPI.PerformanceFullSpeed => Color.Orange,
+                            _ => colorStandard,
+                        };
+                        break;
                 }
+
+                foreach (var item in contextMenuStrip.Items)
+                {
+                    if (item is ToolStripMenuItem menuItem && menuItem.Tag is not null)
+                    {
+                        menuItem.Checked = ((int)menuItem.Tag == mode);
+                    }
+                }
+            }
+            finally
+            {
+                tablePerf.ResumeLayout(false);
+                ResumeLayout(false);
             }
         }
 
@@ -1944,81 +1981,95 @@ namespace GHelper
         {
             if (InvokeRequired) { Invoke(() => VisualiseGPUMode(GPUMode)); return; }
 
-            if (toolTip.GetToolTip(pictureGPU) != (GPUModeControl.gpuError ?? ""))
+            // Coalesce the many property changes below into a single layout
+            // pass instead of one per changed control.
+            SuspendLayout();
+            tableGPU.SuspendLayout();
+            tableAMD.SuspendLayout();
+            try
             {
-                pictureGPU.BackgroundImage = GPUModeControl.gpuError is null ? Properties.Resources.icons8_video_card_32 : SystemIcons.Warning.ToBitmap();
-                pictureGPU.Cursor = GPUModeControl.gpuError is null ? Cursors.Default : Cursors.Hand;
-                toolTip.SetToolTip(pictureGPU, GPUModeControl.gpuError);
-            }
-
-            if (AppConfig.IsAlly())
-            {
-                tableGPU.Visible = false;
-                labelGPU.Text = "GPU";
-                if (Program.acpi.IsXGConnected())
+                if (toolTip.GetToolTip(pictureGPU) != (GPUModeControl.gpuError ?? ""))
                 {
-                    tableAMD.Controls.Add(buttonXGM, 1, 0);
-                    VisualizeXGM();
+                    pictureGPU.BackgroundImage = GPUModeControl.gpuError is null ? Properties.Resources.icons8_video_card_32 : SystemIcons.Warning.ToBitmap();
+                    pictureGPU.Cursor = GPUModeControl.gpuError is null ? Cursors.Default : Cursors.Hand;
+                    toolTip.SetToolTip(pictureGPU, GPUModeControl.gpuError);
                 }
+
+                if (AppConfig.IsAlly())
+                {
+                    tableGPU.Visible = false;
+                    labelGPU.Text = "GPU";
+                    if (Program.acpi.IsXGConnected())
+                    {
+                        tableAMD.Controls.Add(buttonXGM, 1, 0);
+                        VisualizeXGM();
+                    }
+                    VisualiseIcon();
+                    return;
+                }
+
+                ButtonEnabled(buttonOptimized, true);
+                ButtonEnabled(buttonEco, true);
+                ButtonEnabled(buttonStandard, true);
+                ButtonEnabled(buttonUltimate, true);
+
+                if (GPUMode == -1)
+                    GPUMode = AppConfig.Get("gpu_mode");
+
+                bool GPUAuto = AppConfig.Is("gpu_auto");
+
+                buttonEco.Activated = false;
+                buttonStandard.Activated = false;
+                buttonUltimate.Activated = false;
+                buttonOptimized.Activated = false;
+
+                switch (GPUMode)
+                {
+                    case AsusACPI.GPUModeEco:
+                        buttonOptimized.BorderColor = colorEco;
+                        buttonEco.Activated = !GPUAuto;
+                        buttonOptimized.Activated = GPUAuto;
+                        labelGPU.Text = Properties.Strings.GPUMode + ": " + Properties.Strings.GPUModeEco;
+                        panelGPU.AccessibleName = Properties.Strings.GPUMode + " - " + (GPUAuto ? Properties.Strings.Optimized : Properties.Strings.EcoMode);
+                        break;
+                    case AsusACPI.GPUModeUltimate:
+                        buttonUltimate.Activated = true;
+                        labelGPU.Text = Properties.Strings.GPUMode + ": " + Properties.Strings.GPUModeUltimate;
+                        panelGPU.AccessibleName = Properties.Strings.GPUMode + " - " + Properties.Strings.UltimateMode;
+                        break;
+                    default:
+                        buttonOptimized.BorderColor = colorStandard;
+                        buttonStandard.Activated = !GPUAuto;
+                        buttonOptimized.Activated = GPUAuto;
+                        labelGPU.Text = Properties.Strings.GPUMode + ": " + (AppConfig.IsAlwaysUltimate() ? Properties.Strings.GPUModeUltimate : Properties.Strings.GPUModeStandard);
+                        panelGPU.AccessibleName = Properties.Strings.GPUMode + " - " + (GPUAuto ? Properties.Strings.Optimized : Properties.Strings.StandardMode);
+                        break;
+                }
+
                 VisualiseIcon();
-                return;
+                VisualizeXGM(GPUMode);
+
+                if (isGpuSection)
+                {
+                    menuEco.Checked = buttonEco.Activated;
+                    menuStandard.Checked = buttonStandard.Activated;
+                    menuUltimate.Checked = buttonUltimate.Activated;
+                    menuOptimized.Checked = buttonOptimized.Activated;
+                }
+
+                // UI Fix for small screeens
+                if (Top < 0)
+                {
+                    labelTipGPU.Visible = false;
+                    labelTipScreen.Visible = false;
+                    Top = 5;
+                }
             }
-
-            ButtonEnabled(buttonOptimized, true);
-            ButtonEnabled(buttonEco, true);
-            ButtonEnabled(buttonStandard, true);
-            ButtonEnabled(buttonUltimate, true);
-
-            if (GPUMode == -1)
-                GPUMode = AppConfig.Get("gpu_mode");
-
-            bool GPUAuto = AppConfig.Is("gpu_auto");
-
-            buttonEco.Activated = false;
-            buttonStandard.Activated = false;
-            buttonUltimate.Activated = false;
-            buttonOptimized.Activated = false;
-
-            switch (GPUMode)
+            finally
             {
-                case AsusACPI.GPUModeEco:
-                    buttonOptimized.BorderColor = colorEco;
-                    buttonEco.Activated = !GPUAuto;
-                    buttonOptimized.Activated = GPUAuto;
-                    labelGPU.Text = Properties.Strings.GPUMode + ": " + Properties.Strings.GPUModeEco;
-                    panelGPU.AccessibleName = Properties.Strings.GPUMode + " - " + (GPUAuto ? Properties.Strings.Optimized : Properties.Strings.EcoMode);
-                    break;
-                case AsusACPI.GPUModeUltimate:
-                    buttonUltimate.Activated = true;
-                    labelGPU.Text = Properties.Strings.GPUMode + ": " + Properties.Strings.GPUModeUltimate;
-                    panelGPU.AccessibleName = Properties.Strings.GPUMode + " - " + Properties.Strings.UltimateMode;
-                    break;
-                default:
-                    buttonOptimized.BorderColor = colorStandard;
-                    buttonStandard.Activated = !GPUAuto;
-                    buttonOptimized.Activated = GPUAuto;
-                    labelGPU.Text = Properties.Strings.GPUMode + ": " + (AppConfig.IsAlwaysUltimate() ? Properties.Strings.GPUModeUltimate : Properties.Strings.GPUModeStandard);
-                    panelGPU.AccessibleName = Properties.Strings.GPUMode + " - " + (GPUAuto ? Properties.Strings.Optimized : Properties.Strings.StandardMode);
-                    break;
-            }
-
-            VisualiseIcon();
-            VisualizeXGM(GPUMode);
-
-            if (isGpuSection)
-            {
-                menuEco.Checked = buttonEco.Activated;
-                menuStandard.Checked = buttonStandard.Activated;
-                menuUltimate.Checked = buttonUltimate.Activated;
-                menuOptimized.Checked = buttonOptimized.Activated;
-            }
-
-            // UI Fix for small screeens
-            if (Top < 0)
-            {
-                labelTipGPU.Visible = false;
-                labelTipScreen.Visible = false;
-                Top = 5;
+                tableAMD.ResumeLayout(false);
+                tableGPU.ResumeLayout(false);
+                ResumeLayout(false);
             }
 
         }

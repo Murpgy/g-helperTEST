@@ -245,6 +245,7 @@ namespace GHelper.UI
                 rgn = CreateRectRgn(clientRect.Left, clientRect.Top,
                     clientRect.Right, clientRect.Bottom);
                 SelectClipRgn(dc, rgn);
+                DeleteObject(rgn);
 
                 using (var g = Graphics.FromHdc(dc))
                 {
@@ -262,7 +263,8 @@ namespace GHelper.UI
                 }
                 if (shoulEndPaint)
                     EndPaint(Handle, ref ps);
-                DeleteObject(rgn);
+                // Restore the default (no) clip so the next WM_PAINT starts clean.
+                SelectClipRgn(dc, nint.Zero);
             }
             else
                 base.WndProc(ref m);
