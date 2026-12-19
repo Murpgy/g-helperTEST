@@ -78,6 +78,11 @@ namespace GHelper.UI
             base.WndProc(ref m);
         }
 
+        // Compositing the whole window hides bottom-up child painting, but it
+        // also adds an off-screen buffer and latency. Forms that need smooth
+        // interactive painting (e.g. the colour picker drag) opt out.
+        protected virtual bool UseComposited => true;
+
         protected override CreateParams CreateParams
         {
             get
@@ -85,7 +90,7 @@ namespace GHelper.UI
                 var parms = base.CreateParams;
                 // Composite all child windows into one off-screen buffer so the
                 // form is presented fully painted instead of bottom-up.
-                parms.ExStyle |= 0x02000000; // WS_EX_COMPOSITED
+                if (UseComposited) parms.ExStyle |= 0x02000000; // WS_EX_COMPOSITED
                 parms.ClassStyle &= ~0x00020000; // Turn off CS_DROPSHADOW
                 return parms;
             }

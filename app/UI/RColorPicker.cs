@@ -6,6 +6,9 @@ namespace GHelper.UI
     // the aura_color_custom config key (0x00BBGGRR COLORREF, same format ColorDialog used).
     public class RColorPicker : RForm
     {
+        // Dragging the SV square / hue bar repaints continuously; the
+        // composited off-screen buffer adds latency there for no benefit.
+        protected override bool UseComposited => false;
         public Color Color { get; set; } = Color.Red;
 
         // Fires when the color is committed (swatch/hex click or drag release) for the live device

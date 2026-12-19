@@ -462,8 +462,8 @@ namespace GHelper
                 var screen = Screen.PrimaryScreen;
                 if (screen is null) screen = Screen.FromControl(settingsForm);
 
-                // Single layout pass: suspend, position while invisible, show,
-                // then let the deferred refresh theme it. The old sequence did
+                // Single layout pass: suspend, position and populate the UI
+                // while invisible, then show. The old sequence did
                 // Location -> Show -> TopMost toggle -> Location again, which
                 // caused several layouts and a visible bottom-up paint.
                 settingsForm.SuspendLayout();
@@ -480,6 +480,12 @@ namespace GHelper
 
                     settingsForm.Location = new Point(left, top);
 
+                    // Populate the UI state while the window is still hidden,
+                    // so the first painted frame is already complete. The
+                    // hardware-backed parts (XGM) use cached state and refresh
+                    // in the background.
+                    settingsForm.VisualiseGPUMode();
+
                     settingsForm.Show();
                     // Activate without the old TopMost true/false thrash.
                     settingsForm.Activate();
@@ -490,10 +496,6 @@ namespace GHelper
                     settingsForm.ResumeLayout(false);
                     settingsForm.PerformLayout();
                 }
-
-                // Deferred so the atomic (composited) buffer is presented with
-                // the final button states instead of the bare framework.
-                settingsForm.BeginInvoke(new Action(() => settingsForm.VisualiseGPUMode()));
             }
         }
 

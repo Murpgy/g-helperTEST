@@ -37,13 +37,13 @@ jobs:
         Compress-Archive -Path "$pub\GHelper.exe" -DestinationPath "$pub\GHelper.zip" -Force
         dir "$pub\GHelper.*"
     - name: Upload EXE
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: GHelper-unsigned
         path: app/bin/x64/Release/net10.0-windows/win-x64/publish/GHelper.exe
         if-no-files-found: error
     - name: Upload ZIP
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: GHelper-zip
         path: app/bin/x64/Release/net10.0-windows/win-x64/publish/GHelper.zip

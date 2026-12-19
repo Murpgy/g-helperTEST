@@ -1883,12 +1883,40 @@ namespace GHelper
 
 
 
+        private bool xgmConnected;
+        private int xgmActivated = -1;
+        private int xgmQueryRunning;
+
         public void VisualizeXGM(int GPUMode = -1)
         {
+            if (InvokeRequired)
+            {
+                Invoke(delegate { VisualizeXGM(GPUMode); });
+                return;
+            }
 
-            bool connected = Program.acpi.IsXGConnected();
-            int activated = connected ? Program.acpi.DeviceGet(AsusACPI.GPUXG) : -1;
-            Invoke(() => VisualizeXGM(connected, activated, GPUMode));
+            // Apply the last known state immediately - no ACPI on the UI thread,
+            // so this is safe to call before the window is shown.
+            VisualizeXGM(xgmConnected, xgmActivated, GPUMode);
+
+            // Refresh the real state in the background and update if changed.
+            if (Interlocked.Exchange(ref xgmQueryRunning, 1) == 1) return;
+            Task.Run(() =>
+            {
+                try
+                {
+                    bool connected = Program.acpi.IsXGConnected();
+                    int activated = connected ? Program.acpi.DeviceGet(AsusACPI.GPUXG) : -1;
+                    if (connected == xgmConnected && activated == xgmActivated) return;
+                    xgmConnected = connected;
+                    xgmActivated = activated;
+                    try { BeginInvoke(delegate { VisualizeXGM(connected, activated, GPUMode); }); } catch { }
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref xgmQueryRunning, 0);
+                }
+            });
         }
 
         void VisualizeXGM(bool connected, int activated, int GPUMode)

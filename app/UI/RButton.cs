@@ -181,6 +181,28 @@ namespace GHelper.UI
             base.Dispose(disposing);
         }
 
+        private const int WM_NCHITTEST = 0x0084;
+        private const int HTTRANSPARENT = -1;
+
+        protected override void WndProc(ref Message m)
+        {
+            // The corners outside the rounded surface are painted with the
+            // parent colour; make them click-through too, matching what the
+            // old Region-based clipping did.
+            if (m.Msg == WM_NCHITTEST && _surfacePath is not null)
+            {
+                long lp = m.LParam.ToInt64();
+                Point screen = new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF));
+                if (!_surfacePath.IsVisible(PointToClient(screen)))
+                {
+                    m.Result = (IntPtr)HTTRANSPARENT;
+                    return;
+                }
+            }
+
+            base.WndProc(ref m);
+        }
+
         protected override void OnPaint(PaintEventArgs pevent)
         {
 
