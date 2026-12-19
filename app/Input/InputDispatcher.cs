@@ -772,8 +772,12 @@ namespace GHelper.Input
         static void ToggleTouchpadEvent(bool hotkey = false)
         {
             if (hotkey || !AppConfig.IsHardwareTouchpadToggle()) ToggleTouchpad();
-            Thread.Sleep(200);
-            Program.toast.RunToast(GetTouchpadState() ? Properties.Strings.On : Properties.Strings.Off, ToastIcon.Touchpad);
+            // Wait for the hardware to settle without blocking the hotkey thread.
+            Task.Run(async () =>
+            {
+                await Task.Delay(200);
+                Program.toast.RunToast(GetTouchpadState() ? Properties.Strings.On : Properties.Strings.Off, ToastIcon.Touchpad);
+            });
         }
 
         static void ToggleTouchpad()

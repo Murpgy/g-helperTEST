@@ -111,10 +111,13 @@ namespace GHelper.Helpers
         {
             if (AppConfig.Is("services_skip")) return;
             if (!AppConfig.Is("services_disabled") || !ProcessHelper.IsUserAdministrator()) return;
-            if (GetRunningCount() == 0) return;
 
-            Logger.WriteLine("ASUS services revived, re-stopping on startup");
-            Task.Run(() => StopAsusServices());
+            Task.Run(() =>
+            {
+                if (GetRunningCount() == 0) return;
+                Logger.WriteLine("ASUS services revived, re-stopping on startup");
+                StopAsusServices();
+            });
         }
 
     }

@@ -18,6 +18,7 @@ namespace GHelper.Fan
 
         static int[] measuredMax;
         static int sameCount = 0;
+        static DateTime calibrationStarted;
 
         static System.Timers.Timer timer = default!;
 
@@ -138,6 +139,8 @@ namespace GHelper.Fan
         {
 
             measuredMax = new int[] { 0, 0, 0 };
+            sameCount = 0;
+            calibrationStarted = DateTime.Now;
             timer.Enabled = true;
 
             for (int i = 0; i < FAN_COUNT; i++)
@@ -174,7 +177,9 @@ namespace GHelper.Fan
 
             fansForm.LabelFansResult(label);
 
-            if (sameCount >= 15)
+            // Also finish when the reading never settles (bounded at 60 s),
+            // otherwise calibration runs forever.
+            if (sameCount >= 15 || (DateTime.Now - calibrationStarted).TotalSeconds > 60)
             {
                 for (int i = 0; i < FAN_COUNT; i++)
                 {
@@ -185,6 +190,11 @@ namespace GHelper.Fan
                 FinishCalibration();
             }
 
+        }
+
+        public void StopCalibration()
+        {
+            timer.Enabled = false;
         }
 
         private void FinishCalibration()

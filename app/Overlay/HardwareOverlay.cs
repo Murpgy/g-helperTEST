@@ -189,6 +189,7 @@ namespace GHelper.Overlay
         private int _historyHead = 0;
 
         private readonly System.Timers.Timer _timer = new(1000) { AutoReset = true };
+        private int _ticking;
         private EtwFpsMonitor? _fps;
         private Task? _fpsTask;
         private volatile int _currentFps;
@@ -397,6 +398,15 @@ namespace GHelper.Overlay
         }
 
         private void Tick()
+        {
+            // System.Timers.Timer can overlap callbacks if one runs long;
+            // serialize them so shared paint state is only mutated by one.
+            if (Interlocked.Exchange(ref _ticking, 1) == 1) return;
+            try { TickCore(); }
+            finally { Interlocked.Exchange(ref _ticking, 0); }
+        }
+
+        private void TickCore()
         {
             // Drag-mode detection: only activate when the cursor is already over the
             // overlay, preventing CTRL+SHIFT+ALT used in games from toggling drag mode.
@@ -967,14 +977,18 @@ namespace GHelper.Overlay
             Color cpu = ParseColor("overlay_color_cpu", DefaultCpuColor);
             _bgAlpha = Math.Clamp(AppConfig.Get("overlay_alpha", 128), 0, 255);
 
-            _gpuBrush.Dispose();     _gpuBrush = new SolidBrush(gpu);
-            _cpuBrush.Dispose();     _cpuBrush = new SolidBrush(cpu);
-            _gpuLinePen.Dispose();   _gpuLinePen = new Pen(gpu, 1.5f);
-            _cpuLinePen.Dispose();   _cpuLinePen = new Pen(cpu, 1.5f);
-            // Chart fill = base color at 1/3 brightness, alpha 128
-            _gpuFillBrush.Dispose(); _gpuFillBrush = new SolidBrush(Color.FromArgb(128, gpu.R / 3, gpu.G / 3, gpu.B / 3));
-            _cpuFillBrush.Dispose(); _cpuFillBrush = new SolidBrush(Color.FromArgb(128, cpu.R / 3, cpu.G / 3, cpu.B / 3));
-            _bgBrush.Dispose();      _bgBrush = new SolidBrush(Color.FromArgb(_bgAlpha, 0, 0, 0));
+            // The paint can be running on the timer thread right now.
+            WithPaintLock(() =>
+            {
+                _gpuBrush.Dispose();     _gpuBrush = new SolidBrush(gpu);
+                _cpuBrush.Dispose();     _cpuBrush = new SolidBrush(cpu);
+                _gpuLinePen.Dispose();   _gpuLinePen = new Pen(gpu, 1.5f);
+                _cpuLinePen.Dispose();   _cpuLinePen = new Pen(cpu, 1.5f);
+                // Chart fill = base color at 1/3 brightness, alpha 128
+                _gpuFillBrush.Dispose(); _gpuFillBrush = new SolidBrush(Color.FromArgb(128, gpu.R / 3, gpu.G / 3, gpu.B / 3));
+                _cpuFillBrush.Dispose(); _cpuFillBrush = new SolidBrush(Color.FromArgb(128, cpu.R / 3, cpu.G / 3, cpu.B / 3));
+                _bgBrush.Dispose();      _bgBrush = new SolidBrush(Color.FromArgb(_bgAlpha, 0, 0, 0));
+            });
         }
 
         public static string ModeKey(string key, int mode) => key + "_" + mode;
@@ -1126,11 +1140,16 @@ namespace GHelper.Overlay
             _fpsTask = null;
             MemoryHelper.TrimAfter(task);
 
-            _font?.Dispose();     _font     = null;
-            _rpmFont?.Dispose();  _rpmFont  = null;
-            _fpsBold?.Dispose();  _fpsBold  = null;
-            _totalPen?.Dispose(); _totalPen = null;
-            _axPen?.Dispose();    _axPen    = null;
+            // Wait for an in-flight paint before disposing the GDI objects it
+            // uses; _timer.Stop() does not wait for a running callback.
+            WithPaintLock(() =>
+            {
+                _font?.Dispose();     _font     = null;
+                _rpmFont?.Dispose();  _rpmFont  = null;
+                _fpsBold?.Dispose();  _fpsBold  = null;
+                _totalPen?.Dispose(); _totalPen = null;
+                _axPen?.Dispose();    _axPen    = null;
+            });
             _lastScale = 0f;
             base.Hide();
         }

@@ -27,7 +27,13 @@ namespace GHelper.Helpers
         {
             var p = Process.Start(@"C:\Program Files\Common Files\Microsoft Shared\ink\TabTip.exe");
             int handle = 0;
-            while ((handle = NativeMethods.FindWindow("IPTIP_Main_Window", "")) <= 0)
+
+            // Bounded wait: TabTip may be disabled, fail to start or exit.
+            // The old loop could hang the UI thread forever.
+            var watch = Stopwatch.StartNew();
+            while ((handle = NativeMethods.FindWindow("IPTIP_Main_Window", "")) <= 0
+                   && watch.Elapsed < TimeSpan.FromSeconds(5)
+                   && (p is null || !p.HasExited))
             {
                 Thread.Sleep(100);
             }

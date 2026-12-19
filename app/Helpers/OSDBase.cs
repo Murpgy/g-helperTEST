@@ -22,6 +22,17 @@ namespace GHelper.Helpers
         {
             UpdateLayeredWindow();
         }
+
+        // Lets owners of GDI resources used by PerformPaint swap or dispose them
+        // without racing an in-flight paint (the paint runs on the UI thread,
+        // a timer thread or both).
+        protected void WithPaintLock(Action action)
+        {
+            Monitor.Enter(_paintLock);
+            try { action(); }
+            finally { Monitor.Exit(_paintLock); }
+        }
+
         private void UpdateLayeredWindow()
         {
             if (!Monitor.TryEnter(_paintLock)) return;

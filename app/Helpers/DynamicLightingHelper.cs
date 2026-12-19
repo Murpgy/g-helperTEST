@@ -134,9 +134,13 @@ namespace GHelper.Helpers
             if (Environment.OSVersion.Version.Build < 22000) return;
             if (IsEnabled()) return;
 
-            SetRegStatus(1);
-            Thread.Sleep(1000);
-            SetRegStatus(0);
+            // Registry toggle with a settle delay - run off the UI thread.
+            Task.Run(() =>
+            {
+                SetRegStatus(1);
+                Thread.Sleep(1000);
+                SetRegStatus(0);
+            });
         }
 
         public static void OpenSettings()

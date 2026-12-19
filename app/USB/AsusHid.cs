@@ -186,28 +186,33 @@ public static class AsusHid
 
     public static void SetFeatureAura(byte[] data, bool retry = true)
     {
-        EnsureAuraStream();
-        if (auraStream == null)
-        {
-            Logger.WriteLine("Aura stream not found");
-            return;
-        }
-
         try
         {
-            byte[] payload = data;
-            if (auraScratch != null && data.Length < auraFeatLen)
+            // One lock across ensure/fill/send: callers run on the UI thread,
+            // the Aura timer and the audio capture thread.
+            lock (hidLock)
             {
-                Array.Clear(auraScratch, 0, auraFeatLen);
-                Array.Copy(data, auraScratch, data.Length);
-                payload = auraScratch;
+                EnsureAuraStream();
+                if (auraStream == null)
+                {
+                    Logger.WriteLine("Aura stream not found");
+                    return;
+                }
+
+                byte[] payload = data;
+                if (auraScratch != null && data.Length < auraFeatLen)
+                {
+                    Array.Clear(auraScratch, 0, auraFeatLen);
+                    Array.Copy(data, auraScratch, data.Length);
+                    payload = auraScratch;
+                }
+                auraStream.SetFeature(payload);
             }
-            lock (hidLock) auraStream.SetFeature(payload);
         }
         catch (Exception ex)
         {
             Logger.WriteLine($"Error setting feature on HID device: {ex.Message} {BitConverter.ToString(data, 0, Math.Min(16, data.Length))}");
-            DisposeAuraStream();
+            lock (hidLock) DisposeAuraStream();
             if (retry) SetFeatureAura(data, false);
         }
     }

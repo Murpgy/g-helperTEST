@@ -47,6 +47,8 @@ namespace GHelper
         public static void Main(string[] args)
         {
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
+            // Must run before any control is created (SettingsForm is built below).
+            Application.EnableVisualStyles();
 
             // .NET native dark mode: set before ANY control is created to avoid
             // the white DWM surface flash. Must run before new SettingsForm().
@@ -131,8 +133,6 @@ namespace GHelper
 
             ProcessHelper.KillSmartDisplayControl();
             AsusService.StopOnStartup();
-
-            Application.EnableVisualStyles();
 
             HardwareControl.RecreateGpuControl();
 
@@ -325,7 +325,25 @@ namespace GHelper
 
 
 
+        private static int autoRunning;
+
         public static bool SetAutoModes(bool powerChanged = false, bool init = false, bool wakeup = false)
+        {
+            // Single-flight: this runs on the UI thread, on the power-settle
+            // timer thread and on task continuations, and overlapping runs
+            // race on device state (e.g. InputDispatcher.listener).
+            if (Interlocked.Exchange(ref autoRunning, 1) == 1) return false;
+            try
+            {
+                return SetAutoModesCore(powerChanged, init, wakeup);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref autoRunning, 0);
+            }
+        }
+
+        private static bool SetAutoModesCore(bool powerChanged = false, bool init = false, bool wakeup = false)
         {
             int skipDelay = wakeup ? 10000 : 3000;
 

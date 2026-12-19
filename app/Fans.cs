@@ -360,6 +360,7 @@ namespace GHelper
 
         private void Fans_FormClosed(object? sender, FormClosedEventArgs e)
         {
+            fanSensorControl.StopCalibration();
             //Because windows charts seem to eat a lot of memory :(
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced);
         }
@@ -993,7 +994,7 @@ namespace GHelper
 
         public void InitAxis()
         {
-            if (this == null || this.Text == "") return;
+            if (this == null || this.Text == "" || IsDisposed || !IsHandleCreated) return;
 
             Invoke(delegate
             {

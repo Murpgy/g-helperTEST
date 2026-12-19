@@ -279,8 +279,12 @@ namespace GHelper.Gpu
                 if (eco == 1)
                     if ((GpuAuto && IsPlugged()) || (ForceGPU && GpuMode == AsusACPI.GPUModeStandard))
                     {
-                        if (delay > 0) Thread.Sleep(delay);
-                        SetGPUEco(0);
+                        // Settle delay + switch on a worker: never sleep on UI.
+                        Task.Run(() =>
+                        {
+                            if (delay > 0) Thread.Sleep(delay);
+                            SetGPUEco(0);
+                        });
                         return true;
                     }
                 if (eco == 0)
@@ -288,19 +292,22 @@ namespace GHelper.Gpu
                     {
 
                         if (Program.acpi.IsXGConnected()) return false;
-                        if (HardwareControl.IsUsedGPU())
+                        Task.Run(() =>
                         {
-                            DialogResult dialogResult = settings.ShowMessage(Properties.Strings.AlertDGPU, Properties.Strings.AlertDGPUTitle, MessageBoxButtons.YesNo);
-                            if (dialogResult == DialogResult.No) return false;
-                        }
-                        else if (GpuAuto && Program.acpi.IsExternalDisplayConnected())
-                        {
-                            DialogResult dialogResult = settings.ShowMessage(Properties.Strings.AlertExternalDisplay, Properties.Strings.AlertDGPUTitle, MessageBoxButtons.YesNo);
-                            if (dialogResult == DialogResult.No) return false;
-                        }
+                            if (HardwareControl.IsUsedGPU())
+                            {
+                                DialogResult dialogResult = settings.ShowMessage(Properties.Strings.AlertDGPU, Properties.Strings.AlertDGPUTitle, MessageBoxButtons.YesNo);
+                                if (dialogResult == DialogResult.No) return;
+                            }
+                            else if (GpuAuto && Program.acpi.IsExternalDisplayConnected())
+                            {
+                                DialogResult dialogResult = settings.ShowMessage(Properties.Strings.AlertExternalDisplay, Properties.Strings.AlertDGPUTitle, MessageBoxButtons.YesNo);
+                                if (dialogResult == DialogResult.No) return;
+                            }
 
-                        if (delay > 0) Thread.Sleep(delay);
-                        SetGPUEco(1);
+                            if (delay > 0) Thread.Sleep(delay);
+                            SetGPUEco(1);
+                        });
                         return true;
                     }
             }
