@@ -101,7 +101,7 @@ namespace GHelper
             _ = Task.Run(() =>
             {
                 var serial = controller.GetSerialNumber();
-                if (!IsDisposed) Invoke(() => textSerial.Text = serial);
+                try { if (!IsDisposed) Invoke(() => textSerial.Text = serial); } catch (InvalidOperationException) { }
             }, token);
 
             textSerial.BackColor = panelBios.BackColor;
@@ -115,13 +115,15 @@ namespace GHelper
                 try
                 {
                     var updates = await controller.FetchUpdates(url, token);
-                    if (IsDisposed) return;
-                    Invoke(() => RenderTable(updates, table));
+                    try { if (!IsDisposed) Invoke(() => RenderTable(updates, table)); } catch (InvalidOperationException) { return; }
                     try { controller.ResolveStatus(updates, type, bios, token); }
                     catch (OperationCanceledException) { return; }
                     catch (Exception ex) { Logger.WriteLine(ex.ToString()); return; }
 
-                    if (!token.IsCancellationRequested && !IsDisposed) Invoke(() => ApplyStatus(updates, table));
+                    if (!token.IsCancellationRequested)
+                    {
+                        try { if (!IsDisposed) Invoke(() => ApplyStatus(updates, table)); } catch (InvalidOperationException) { }
+                    }
                 }
                 catch (OperationCanceledException) { }
                 catch (Exception ex) { Logger.WriteLine(ex.ToString()); }

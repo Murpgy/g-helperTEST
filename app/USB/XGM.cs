@@ -12,26 +12,25 @@ namespace GHelper.USB
         const int ASUS_ID = 0x0b05;
         static readonly int[] deviceIds = { 0x1970, 0x1a9a, 0x1C28, 0x1C29, 0x1BC1 };
 
+        // Device enumeration is a kernel call; Aura applies can issue several
+        // XGM commands in a burst. Cache the device briefly.
+        private static HidDevice? cachedDevice;
+        private static long cachedAt = -100000;
+        private const int DeviceCacheMs = 3000;
+
         public static HidDevice? GetDevice()
         {
+            long now = Environment.TickCount64;
+            if (cachedDevice is not null && now - cachedAt < DeviceCacheMs) return cachedDevice;
+
             try
             {
-                /*
-                var devices = DeviceList.Local.GetHidDevices(ASUS_ID).Where(device =>
+                cachedDevice = DeviceList.Local.GetHidDevices(ASUS_ID).FirstOrDefault(device =>
                     deviceIds.Contains(device.ProductID) &&
                     device.CanOpen &&
                     device.GetMaxFeatureReportLength() >= 300);
-
-                foreach (var device in devices)
-                {
-                    var report = device.GetReportDescriptor().TryGetReport(ReportType.Feature, XGM_REPORT_ID, out _);
-                    Logger.WriteLine($"Found XGM Device: PID={device.ProductID}, MaxFeatureReportLength={device.GetMaxFeatureReportLength()}, Report={report}");
-                }
-                */
-                return DeviceList.Local.GetHidDevices(ASUS_ID).FirstOrDefault(device =>
-                    deviceIds.Contains(device.ProductID) &&
-                    device.CanOpen &&
-                    device.GetMaxFeatureReportLength() >= 300);
+                cachedAt = now;
+                return cachedDevice;
             }
             catch (Exception ex)
             {

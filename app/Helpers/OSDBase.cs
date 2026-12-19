@@ -38,7 +38,11 @@ namespace GHelper.Helpers
             if (!Monitor.TryEnter(_paintLock)) return;
             try
             {
-                using Bitmap bitmap1 = new Bitmap(Size.Width, Size.Height, PixelFormat.Format32bppArgb);
+                // Capture the size once: PerformPaint may resize the window,
+                // and the bitmap and the layered-window size must agree.
+                Size paintSize = Size;
+
+                using Bitmap bitmap1 = new Bitmap(paintSize.Width, paintSize.Height, PixelFormat.Format32bppArgb);
                 using (Graphics graphics1 = Graphics.FromImage(bitmap1))
                 {
                     Rectangle rectangle1;
@@ -46,14 +50,14 @@ namespace GHelper.Helpers
                     POINT point1;
                     POINT point2;
                     BLENDFUNCTION blendfunction1;
-                    rectangle1 = new Rectangle(0, 0, Size.Width, Size.Height);
+                    rectangle1 = new Rectangle(0, 0, paintSize.Width, paintSize.Height);
                     PerformPaint(new PaintEventArgs(graphics1, rectangle1));
                     nint ptr1 = User32.GetDC(nint.Zero);
                     nint ptr2 = Gdi32.CreateCompatibleDC(ptr1);
                     nint ptr3 = bitmap1.GetHbitmap(Color.FromArgb(0));
                     nint ptr4 = Gdi32.SelectObject(ptr2, ptr3);
-                    size1.cx = Size.Width;
-                    size1.cy = Size.Height;
+                    size1.cx = paintSize.Width;
+                    size1.cy = paintSize.Height;
                     point1.x = Location.X;
                     point1.x = Location.X;
                     point1.y = Location.Y;

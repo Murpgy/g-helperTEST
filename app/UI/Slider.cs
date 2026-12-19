@@ -255,9 +255,21 @@ namespace GHelper.UI
             }
 
             float t = (thumbX - _barPos.X) / _barSize.Width;
-            Value = (int)Math.Round(Exponential
+            int value = (int)Math.Round(Exponential
                 ? Min * MathF.Pow((float)Max / Min, t)
                 : Min + t * (Max - Min));
+
+            // Snap to the values the device actually supports (e.g. battery
+            // charge limits) instead of committing arbitrary steps.
+            if (supportedValues.Count > 0)
+            {
+                int nearest = supportedValues[0];
+                foreach (int v in supportedValues)
+                    if (Math.Abs(v - value) < Math.Abs(nearest - value)) nearest = v;
+                value = nearest;
+            }
+
+            Value = value;
 
         }
 

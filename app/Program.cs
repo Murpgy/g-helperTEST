@@ -548,6 +548,16 @@ namespace GHelper
             NativeMethods.UnregisterPowerSettingNotification(unRegPowerNotifyLid);
             NativeMethods.UnregisterPowerSettingNotification(unRegPowerNotifyEnergy);
             NativeMethods.UnregisterSuspendResumeNotification(unRegSuspendResume);
+
+            SystemEvents.PowerModeChanged -= SystemEvents_PowerModeChanged;
+            SystemEvents.UserPreferenceChanged -= SystemEvents_UserPreferenceChanged;
+            SystemEvents.SessionSwitch -= SystemEvents_SessionSwitch;
+            SystemEvents.SessionEnding -= SystemEvents_SessionEnding;
+
+            powerSettleTimer.Dispose();
+            acpi?.UnsubscribeFromEvents();
+            HardwareControl.DisposeGpuControl();
+            HardwareControl.Dispose();
         }
 
         static void Charge()

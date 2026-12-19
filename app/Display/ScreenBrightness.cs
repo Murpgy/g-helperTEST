@@ -6,11 +6,15 @@
 
     public static class ScreenBrightness
     {
+        // Keep one WMI connection instead of connecting on every keypress.
+        private static ManagementScope? _scope;
+        private static ManagementScope Scope => _scope ??= new ManagementScope(@"\\.\root\wmi");
+
         public static int Get()
         {
             using var mclass = new ManagementClass("WmiMonitorBrightness")
             {
-                Scope = new ManagementScope(@"\\.\root\wmi")
+                Scope = Scope
             };
             using var instances = mclass.GetInstances();
             foreach (ManagementObject instance in instances)
@@ -24,7 +28,7 @@
         {
             using var mclass = new ManagementClass("WmiMonitorBrightnessMethods")
             {
-                Scope = new ManagementScope(@"\\.\root\wmi")
+                Scope = Scope
             };
             using var instances = mclass.GetInstances();
             var args = new object[] { 1, brightness };

@@ -596,12 +596,16 @@ namespace GHelper.Input
         {
             if (name == "m4" && Control.ModifierKeys == (Keys.Control | Keys.Shift | Keys.Alt))
             {
-                Thread.Sleep(3000);
-                if ((User32.GetAsyncKeyState(0x11) & User32.GetAsyncKeyState(0x10) & User32.GetAsyncKeyState(0x12) & 0x8000) != 0)
+                // Don't block the input/WMI thread for the 3 s hold check.
+                Task.Run(async () =>
                 {
-                    Program.acpi.DeviceSet(AsusACPI.GPUMux, 1, "MUX hybrid recovery");
-                    Process.Start(new ProcessStartInfo("shutdown", "/r /t 1") { CreateNoWindow = true, UseShellExecute = false });
-                }
+                    await Task.Delay(3000);
+                    if ((User32.GetAsyncKeyState(0x11) & User32.GetAsyncKeyState(0x10) & User32.GetAsyncKeyState(0x12) & 0x8000) != 0)
+                    {
+                        Program.acpi.DeviceSet(AsusACPI.GPUMux, 1, "MUX hybrid recovery");
+                        Process.Start(new ProcessStartInfo("shutdown", "/r /t 1") { CreateNoWindow = true, UseShellExecute = false });
+                    }
+                });
                 return;
             }
 
@@ -737,12 +741,19 @@ namespace GHelper.Input
 
         static async void ToggleTouchScreen()
         {
-            var status = !await TouchscreenHelper.GetStatusAsync();
-            Logger.WriteLine("Touchscreen status: " + status);
-            if (status is not null)
+            try
             {
-                Program.toast.RunToast(Properties.Strings.Touchscreen + " " + ((bool)status ? Properties.Strings.On : Properties.Strings.Off), ToastIcon.Touchpad);
-                await TouchscreenHelper.ToggleTouchscreenAsync((bool)status);
+                var status = !await TouchscreenHelper.GetStatusAsync();
+                Logger.WriteLine("Touchscreen status: " + status);
+                if (status is not null)
+                {
+                    Program.toast.RunToast(Properties.Strings.Touchscreen + " " + ((bool)status ? Properties.Strings.On : Properties.Strings.Off), ToastIcon.Touchpad);
+                    await TouchscreenHelper.ToggleTouchscreenAsync((bool)status);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.WriteLine("Touchscreen toggle failed: " + ex.Message);
             }
         }
 

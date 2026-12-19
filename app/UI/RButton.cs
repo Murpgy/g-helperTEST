@@ -177,6 +177,8 @@ namespace GHelper.UI
                 _surfacePen?.Dispose();
                 _cutoutPath?.Dispose();
                 _parentBrush?.Dispose();
+                _activeBgPath?.Dispose();
+                _activeBgBrush?.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -201,6 +203,48 @@ namespace GHelper.UI
             }
 
             base.WndProc(ref m);
+        }
+
+        private GraphicsPath? _activeBgPath;
+        private Rectangle _activeBgRect;
+        private int _activeBgRadius;
+        private LinearGradientBrush? _activeBgBrush;
+        private Color _activeBgColor;
+        private bool _activeBgDark;
+
+        private GraphicsPath GetActiveBgPath(Rectangle rect, int radius)
+        {
+            if (_activeBgPath is null || _activeBgRect != rect || _activeBgRadius != radius)
+            {
+                _activeBgPath?.Dispose();
+                _activeBgPath = GetFigurePath(rect, radius);
+                _activeBgRect = rect;
+                _activeBgRadius = radius;
+            }
+            return _activeBgPath;
+        }
+
+        private LinearGradientBrush GetActiveBgBrush(Rectangle borderRect, Color color)
+        {
+            bool dark = ControlHelper.DarkMode;
+            if (_activeBgBrush is null || _activeBgColor != color || _activeBgDark != dark)
+            {
+                _activeBgBrush?.Dispose();
+                Color bgTop = Color.FromArgb(ActiveBgTopAlpha, color);
+                Color bgTransparent = Color.FromArgb(0, color);
+                _activeBgBrush = new LinearGradientBrush(
+                    dark ? new PointF(0, borderRect.Y) : new PointF(0, borderRect.Bottom),
+                    dark ? new PointF(0, borderRect.Bottom) : new PointF(0, borderRect.Y),
+                    bgTop, bgTransparent);
+                _activeBgBrush.InterpolationColors = new ColorBlend
+                {
+                    Colors = new[] { bgTop, bgTransparent, bgTransparent },
+                    Positions = new[] { 0f, ActiveBgEndFraction, 1f }
+                };
+                _activeBgColor = color;
+                _activeBgDark = dark;
+            }
+            return _activeBgBrush;
         }
 
         protected override void OnPaint(PaintEventArgs pevent)
@@ -234,24 +278,8 @@ namespace GHelper.UI
             {
                 Rectangle borderRect = new Rectangle(border, border, rectSurface.Width - 2 * border, rectSurface.Height - 2 * border);
 
-                Color bgTop = Color.FromArgb(ActiveBgTopAlpha, borderColor);
-                Color bgTransparent = Color.FromArgb(0, borderColor);
-                float bgEndPos = ActiveBgEndFraction;
-
-                using (GraphicsPath bgPath = GetFigurePath(borderRect, radius))
-                using (LinearGradientBrush bgBrush = new LinearGradientBrush(
-                    ControlHelper.DarkMode ? new PointF(0, borderRect.Y) : new PointF(0, borderRect.Bottom),
-                    ControlHelper.DarkMode ? new PointF(0, borderRect.Bottom) : new PointF(0, borderRect.Y),
-                    bgTop, bgTransparent))
-                {
-                    bgBrush.InterpolationColors = new ColorBlend
-                    {
-                        Colors = new[] { bgTop, bgTransparent, bgTransparent },
-                        Positions = new[] { 0f, bgEndPos, 1f }
-                    };
-                    if (!RForm.flatTheme)
-                        pevent.Graphics.FillPath(bgBrush, bgPath);
-                }
+                if (!RForm.flatTheme)
+                    pevent.Graphics.FillPath(GetActiveBgBrush(borderRect, borderColor), GetActiveBgPath(borderRect, radius));
 
                 ControlHelper.DrawGradientBorder(pevent.Graphics, borderRect, borderColor, radius, border, PenAlignment.Outset, RForm.flatTheme ? 0f : ActiveTopLighten);
             }

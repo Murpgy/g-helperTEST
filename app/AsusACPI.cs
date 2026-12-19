@@ -466,7 +466,9 @@ public class AsusACPI
     {
         try
         {
-            using var wmi = new ManagementObjectSearcher(@"root\wmi", "SELECT * FROM AsusAtkWmi_WMNB").Get().Cast<ManagementObject>().First();
+            using var searcher = new ManagementObjectSearcher(@"root\wmi", "SELECT * FROM AsusAtkWmi_WMNB");
+            using var collection = searcher.Get();
+            using var wmi = collection.Cast<ManagementObject>().First();
             var inParams = wmi.GetMethodParameters("DEVS");
             inParams["Device_ID"] = DeviceID;
             inParams["Control_status"] = (uint)Status;
@@ -979,6 +981,13 @@ public class AsusACPI
         {
             Logger.WriteLine("Can't connect to ASUS WMI events");
         }
+    }
+
+    public void UnsubscribeFromEvents()
+    {
+        try { watcher?.Stop(); } catch { }
+        try { watcher?.Dispose(); } catch { }
+        watcher = null;
     }
 
 

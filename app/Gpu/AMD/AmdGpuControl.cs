@@ -164,14 +164,10 @@ public class AmdGpuControl : IGpuControl
 
     public int? GetiGpuUse()
     {
-        if (_adlContextHandle == nint.Zero || _iGPU == null) return null;
-        if (ADL2_New_QueryPMLogData_Get(_adlContextHandle, ((ADLAdapterInfo)_iGPU).AdapterIndex, out ADLPMLogDataOutput adlpmLogDataOutput) != Adl2.ADL_SUCCESS) return null;
-
-        ADLSingleSensorData gpuUsage = adlpmLogDataOutput.Sensors[(int)ADLSensorType.PMLOG_INFO_ACTIVITY_GFX];
-        if (gpuUsage.Supported == 0) return null;
-
-        return gpuUsage.Value;
-
+        // Use the shared 500 ms PMLog cache - the Ally timer calls this
+        // every 300 ms, so a direct query hammered ADLX.
+        if (!GetPMLogiGpu(out ADLPMLogDataOutput log)) return null;
+        return Sensor(log, ADLSensorType.PMLOG_INFO_ACTIVITY_GFX);
     }
 
     private ADLPMLogDataOutput _pmLogiGpu;
@@ -262,13 +258,8 @@ public class AmdGpuControl : IGpuControl
     // Used by ROG Ally (iGPU-only) for auto-TDP logic - queries the integrated GPU adapter
     public int GetiGpuPower()
     {
-        if (_adlContextHandle == nint.Zero || _iGPU == null) return 0;
-        if (ADL2_New_QueryPMLogData_Get(_adlContextHandle, ((ADLAdapterInfo)_iGPU).AdapterIndex, out ADLPMLogDataOutput adlpmLogDataOutput) != Adl2.ADL_SUCCESS) return 0;
-
-        ADLSingleSensorData gpuUsage = adlpmLogDataOutput.Sensors[(int)ADLSensorType.PMLOG_ASIC_POWER];
-        if (gpuUsage.Supported == 0) return 0;
-
-        return gpuUsage.Value;
+        if (!GetPMLogiGpu(out ADLPMLogDataOutput log)) return 0;
+        return Sensor(log, ADLSensorType.PMLOG_ASIC_POWER) ?? 0;
     }
 
 

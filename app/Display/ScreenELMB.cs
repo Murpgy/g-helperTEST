@@ -147,13 +147,15 @@ namespace GHelper.Display
 
             if (!initialized)
             {
-                initialized = true;
-
                 try { aux = FindPanelIntel(); }
                 catch (Exception ex) { Logger.WriteLine($"ELMB Intel: {ex.Message}"); }
 
                 try { aux ??= FindPanelNvidia(); }
                 catch (Exception ex) { Logger.WriteLine($"ELMB NVIDIA: {ex.Message}"); }
+
+                // Only latch on success: a transient failure used to disable
+                // ELMB until the app restarted.
+                initialized = aux != null;
             }
 
             return aux == null ? -1 : aux(value);

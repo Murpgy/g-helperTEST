@@ -874,7 +874,7 @@ namespace GHelper
 
             foreach (ToolStripItem item in contextMenuStrip.Items.Cast<ToolStripItem>().ToList())
             {
-                if (item is ToolStripMenuItem menuItem) menuItem.Dispose();
+                item.Dispose(); // also separators and any non-menu items
             }
             contextMenuStrip.Items.Clear();
             contextMenuStrip.ShowCheckMargin = true;

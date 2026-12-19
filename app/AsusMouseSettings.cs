@@ -244,10 +244,7 @@ namespace GHelper
             }
             if (!mouse.IsDeviceReady)
             {
-                this.Invoke(delegate
-                {
-                    Close();
-                });
+                try { this.Invoke(delegate { Close(); }); } catch (InvalidOperationException) { }
             }
         }
 
@@ -257,10 +254,7 @@ namespace GHelper
             {
                 return;
             }
-            this.Invoke(delegate
-            {
-                VisualizeBatteryState();
-            });
+            try { this.Invoke(delegate { VisualizeBatteryState(); }); } catch (InvalidOperationException) { }
 
         }
 
@@ -638,10 +632,7 @@ namespace GHelper
                 return;
             }
             //Mouse disconnected. Bye bye.
-            this.Invoke(delegate
-            {
-                this.Close();
-            });
+            try { this.Invoke(delegate { this.Close(); }); } catch (InvalidOperationException) { }
 
         }
 

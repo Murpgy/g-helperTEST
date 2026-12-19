@@ -757,7 +757,8 @@ namespace GHelper
             Task.Run(() =>
             {
                 int servicesCount = AsusService.GetRunningCount();
-                if (!IsDisposed) Invoke(() => VisualiseServices(servicesCount));
+                // Check-then-Invoke can still race with disposal: guard the call.
+                try { if (!IsDisposed) Invoke(() => VisualiseServices(servicesCount)); } catch (InvalidOperationException) { }
             });
         }
 
