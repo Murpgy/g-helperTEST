@@ -21,9 +21,7 @@ namespace GHelper.UI
             get { return borderRadius; }
             set
             {
-                if (borderRadius == value) return;
                 borderRadius = value;
-                UpdateSurfaceRegion();
             }
         }
 
@@ -111,29 +109,11 @@ namespace GHelper.UI
         private Pen? _surfacePen;
         private Color _surfacePenColor;
         private int _surfacePenWidth;
-
-        // The rounded window region only depends on the control size / DPI /
-        // radius. Rebuilding it on every paint (the old behaviour) forced a
-        // SetWindowRgn round-trip per button per repaint.
-        protected override void OnResize(EventArgs e)
-        {
-            base.OnResize(e);
-            UpdateSurfaceRegion();
-        }
-
-        private void UpdateSurfaceRegion()
-        {
-            if (ClientRectangle.Width <= 0 || ClientRectangle.Height <= 0) return;
-
-            float ratio = DeviceDpi / 192.0f;
-            int border = (int)Math.Round((ratio * borderSize - 1) / 2) * 2 + 1;
-            int radius = (int)Math.Round(ratio * borderRadius, MidpointRounding.AwayFromZero);
-
-            using GraphicsPath path = GetFigurePath(ClientRectangle, radius + border);
-            Region? old = Region;
-            Region = new Region(path);
-            old?.Dispose();
-        }
+        private GraphicsPath? _cutoutPath;
+        private Size _cutoutPathSize;
+        private int _cutoutPathRadius;
+        private SolidBrush? _parentBrush;
+        private Color _parentBrushColor;
 
         private GraphicsPath GetSurfacePath(Rectangle rect, int radius)
         {
@@ -145,6 +125,36 @@ namespace GHelper.UI
                 _surfacePathRadius = radius;
             }
             return _surfacePath;
+        }
+
+        // Everything outside the rounded surface, as an alternate-filled path
+        // (outer rectangle + rounded path). Painted with the parent colour, it
+        // replaces clipping the window with a Region.
+        private GraphicsPath GetCutoutPath(Rectangle rect, int radius)
+        {
+            if (_cutoutPath is null || _cutoutPathSize != rect.Size || _cutoutPathRadius != radius)
+            {
+                _cutoutPath?.Dispose();
+                _cutoutPath = new GraphicsPath();
+                _cutoutPath.AddRectangle(rect);
+                using (GraphicsPath rounded = GetFigurePath(rect, radius))
+                    _cutoutPath.AddPath(rounded, false);
+                _cutoutPath.FillMode = FillMode.Alternate;
+                _cutoutPathSize = rect.Size;
+                _cutoutPathRadius = radius;
+            }
+            return _cutoutPath;
+        }
+
+        private SolidBrush GetParentBrush(Color color)
+        {
+            if (_parentBrush is null || _parentBrushColor != color)
+            {
+                _parentBrush?.Dispose();
+                _parentBrush = new SolidBrush(color);
+                _parentBrushColor = color;
+            }
+            return _parentBrush;
         }
 
         private Pen GetSurfacePen(Color color, int width)
@@ -165,6 +175,8 @@ namespace GHelper.UI
             {
                 _surfacePath?.Dispose();
                 _surfacePen?.Dispose();
+                _cutoutPath?.Dispose();
+                _parentBrush?.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -184,6 +196,13 @@ namespace GHelper.UI
             Pen penSurface = GetSurfacePen(Parent.BackColor, border);
 
             pevent.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+            // Paint the corners outside the rounded surface with the parent
+            // colour. This is what used to be the window Region: no SetWindowRgn
+            // per resize, and no stale corner pixels when WS_CLIPCHILDREN stops
+            // the parent from repainting underneath us.
+            pevent.Graphics.FillPath(GetParentBrush(Parent.BackColor), GetCutoutPath(rectSurface, radius + border));
+
             pevent.Graphics.DrawPath(penSurface, pathSurface);
 
             bool drawActive = Enabled && !Borderless && activated && borderColor.A > 0;

@@ -48,6 +48,24 @@ namespace GHelper
         {
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
 
+            // .NET native dark mode: set before ANY control is created to avoid
+            // the white DWM surface flash. Must run before new SettingsForm().
+            try
+            {
+                string? uiMode = AppConfig.GetString("ui_mode")?.ToLower();
+                SystemColorMode colorMode = uiMode switch
+                {
+                    "dark" => SystemColorMode.Dark,
+                    "light" => SystemColorMode.Classic,
+                    "windows" => SystemColorMode.System,
+                    _ => SystemColorMode.System
+                };
+                // Only on Win11 (22000+) - on Win10 use the classic fallback.
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+                    Application.SetColorMode(colorMode);
+            }
+            catch { /* ignore on unsupported systems */ }
+
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Logger.WriteLine("Unhandled: " + e.ExceptionObject);
             TaskScheduler.UnobservedTaskException += (s, e) => { Logger.WriteLine("Unobserved: " + e.Exception); e.SetObserved(); };
 
@@ -444,26 +462,38 @@ namespace GHelper
                 var screen = Screen.PrimaryScreen;
                 if (screen is null) screen = Screen.FromControl(settingsForm);
 
-                settingsForm.WindowState = FormWindowState.Normal;
+                // Single layout pass: suspend, position while invisible, show,
+                // then let the deferred refresh theme it. The old sequence did
+                // Location -> Show -> TopMost toggle -> Location again, which
+                // caused several layouts and a visible bottom-up paint.
+                settingsForm.SuspendLayout();
+                try
+                {
+                    settingsForm.WindowState = FormWindowState.Normal;
 
-                settingsForm.Location = screen.WorkingArea.Location;
-                settingsForm.Left = screen.WorkingArea.Width - 10 - settingsForm.Width;
-                settingsForm.Top = screen.WorkingArea.Height - 10 - settingsForm.Height;
+                    int left = screen.WorkingArea.Width - 10 - settingsForm.Width;
+                    int top;
+                    if (AppConfig.IsAlly())
+                        top = Math.Max(10, screen.Bounds.Height - 110 - settingsForm.Height);
+                    else
+                        top = screen.WorkingArea.Height - 10 - settingsForm.Height;
 
-                settingsForm.Show();
-                settingsForm.ShowAll();
+                    settingsForm.Location = new Point(left, top);
 
-                settingsForm.Left = screen.WorkingArea.Width - 10 - settingsForm.Width;
+                    settingsForm.Show();
+                    // Activate without the old TopMost true/false thrash.
+                    settingsForm.Activate();
+                    settingsForm.TopMost = AppConfig.Is("topmost");
+                }
+                finally
+                {
+                    settingsForm.ResumeLayout(false);
+                    settingsForm.PerformLayout();
+                }
 
-                if (AppConfig.IsAlly())
-                    settingsForm.Top = Math.Max(10, screen.Bounds.Height - 110 - settingsForm.Height);
-                else
-                    settingsForm.Top = screen.WorkingArea.Height - 10 - settingsForm.Height;
-
-                // Paint the window first, then run the hardware / tray work.
-                // Everything after this point delays the first visible frame.
-                settingsForm.Update();
-                settingsForm.VisualiseGPUMode();
+                // Deferred so the atomic (composited) buffer is presented with
+                // the final button states instead of the bare framework.
+                settingsForm.BeginInvoke(new Action(() => settingsForm.VisualiseGPUMode()));
             }
         }
 

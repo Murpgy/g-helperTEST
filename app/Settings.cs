@@ -1608,9 +1608,13 @@ namespace GHelper
         /// </summary>
         public void ShowAll()
         {
-            // Activate only. The old TopMost = true; TopMost = config flip forced
-            // two z-order changes (and a full redraw) on every tray click.
-            this.Activate();
+            // Avoid the TopMost true->false thrash (two z-order changes and a
+            // full redraw): correct it only if stale, then activate.
+            bool wantTopMost = AppConfig.Is("topmost");
+            if (TopMost != wantTopMost) TopMost = wantTopMost;
+            Activate();
+            // Bring to front without an extra style toggle
+            if (!wantTopMost) BringToFront();
         }
 
         public DialogResult ShowMessage(string text, string title = "", MessageBoxButtons buttons = MessageBoxButtons.OK)

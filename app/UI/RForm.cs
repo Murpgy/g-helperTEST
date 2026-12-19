@@ -42,10 +42,40 @@ namespace GHelper.UI
 
         public RForm()
         {
+            // Pre-fill the surface before the handle exists: the default white
+            // background is what flashes before the dark theme is applied.
+            bool earlyDark = IsDarkTheme();
+            BackColor = earlyDark ? Color.FromArgb(255, 28, 28, 28) : SystemColors.Control;
+            ForeColor = earlyDark ? Color.FromArgb(255, 240, 240, 240) : SystemColors.ControlText;
+
             // Reduce flicker / partial paints of the form's own surface.
             // Child controls keep their own buffering.
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             DoubleBuffered = true;
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            // Dark title bar before the window becomes visible.
+            try
+            {
+                bool isDark = darkTheme || IsDarkTheme();
+                DwmSetWindowAttribute(Handle, 20, new[] { isDark ? 1 : 0 }, 4);
+            }
+            catch { }
+            base.OnHandleCreated(e);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            // Suppress the default background erase. The buffered paint covers
+            // the whole surface, and the white erase is the flash we want gone.
+            if (m.Msg == 0x0014) // WM_ERASEBKGND
+            {
+                m.Result = (IntPtr)1;
+                return;
+            }
+            base.WndProc(ref m);
         }
 
         protected override CreateParams CreateParams
@@ -53,6 +83,9 @@ namespace GHelper.UI
             get
             {
                 var parms = base.CreateParams;
+                // Composite all child windows into one off-screen buffer so the
+                // form is presented fully painted instead of bottom-up.
+                parms.ExStyle |= 0x02000000; // WS_EX_COMPOSITED
                 parms.ClassStyle &= ~0x00020000; // Turn off CS_DROPSHADOW
                 return parms;
             }
