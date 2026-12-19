@@ -560,6 +560,10 @@ namespace GHelper
             {
                 overlayForm = new OverlayConfig();
                 AddOwnedForm(overlayForm);
+                // Position before the first visible frame (StartPosition is
+                // Manual in the designer), instead of in the Shown handler.
+                overlayForm.CreateControl();
+                overlayForm.FormPosition();
             }
 
             if (overlayForm.Visible)
@@ -582,7 +586,8 @@ namespace GHelper
             }
             else
             {
-                //handheldForm.FormPosition();
+                handheldForm.CreateControl();
+                handheldForm.FormPosition();
                 handheldForm.Show();
             }
         }
@@ -1183,6 +1188,11 @@ namespace GHelper
             {
                 extraForm = new Extra();
                 AddOwnedForm(extraForm);
+                // Realize the handle (DPI scaling + layout) and position it
+                // before the first visible frame, so it doesn't flash at the
+                // default location.
+                extraForm.CreateControl();
+                extraForm.FormPosition();
             }
 
             if (extraForm.Visible)

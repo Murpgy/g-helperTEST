@@ -14,6 +14,10 @@ namespace GHelper
             InitializeComponent();
             InitTheme(true);
 
+            // Position is set before Show (FormPosition), so WinForms must not
+            // override it with the default start location.
+            StartPosition = FormStartPosition.Manual;
+
             Text = Properties.Strings.Controller;
 
             labelLSTitle.Text = Properties.Strings.LSDeadzones;
@@ -375,6 +379,11 @@ namespace GHelper
         }
 
         private void Handheld_Shown(object? sender, EventArgs e)
+        {
+            FormPosition();
+        }
+
+        public void FormPosition()
         {
             Height = Program.settingsForm.Height;
             Top = Program.settingsForm.Top;

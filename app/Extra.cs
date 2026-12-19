@@ -142,6 +142,10 @@ namespace GHelper
         {
             InitializeComponent();
 
+            // Position is computed before the form is shown (FormPosition), so
+            // the first visible frame must not be overridden by WinForms.
+            StartPosition = FormStartPosition.Manual;
+
             labelBindings.Text = Properties.Strings.KeyBindings;
             buttonResetBindings.Text = Properties.Strings.Reset;
             labelBacklightTitle.Text = Properties.Strings.LaptopBacklight;
@@ -919,6 +923,13 @@ namespace GHelper
 
         private void Keyboard_Shown(object? sender, EventArgs e)
         {
+            // Safety net: position again once the real layout is known.
+            FormPosition();
+            InitServices();
+        }
+
+        public void FormPosition()
+        {
             if (Height > Program.settingsForm.Height)
             {
                 var top = Program.settingsForm.Top + Program.settingsForm.Height - Height;
@@ -940,7 +951,6 @@ namespace GHelper
             }
 
             Left = Program.settingsForm.Left - Width - 5;
-            InitServices();
         }
 
 

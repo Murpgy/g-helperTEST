@@ -208,6 +208,8 @@ namespace GHelper
                     break;
                 case "services":
                     settingsForm.extraForm = new Extra();
+                    settingsForm.extraForm.CreateControl();
+                    settingsForm.extraForm.FormPosition();
                     settingsForm.extraForm.Show();
                     settingsForm.extraForm.ServiesToggle();
                     break;
